@@ -3,6 +3,7 @@ const crypto=require('node:crypto');
 const express=require('express');
 const {validateBinding}=require('./delivery.cjs');
 const {artworkCoverage}=require('./project.cjs');
+const {validateEstimate}=require('./production-pricing.cjs');
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RECORD=/^rec[A-Za-z0-9]{14}$/;
@@ -30,6 +31,7 @@ function validateFields(fields){
   !['7','10','12'].includes(fields['Record Size'])||!['Standard','Printed Jacket + Labels','Custom Finish Pack'].includes(fields.Packaging)||
   !['33 RPM','45 RPM'].includes(fields.Speed)||!/^\S+@\S+\.\S+$/.test(fields.Email)||fields.Email.length>254)throw Error('Invalid order choice or email');
  if(fields['Shipping Required']==='on'&&['Street Address','Suburb','Postcode','State'].some(k=>!fields[k]))throw Error('Shipping address is incomplete');
+ validateEstimate(fields);
  return Object.fromEntries([...FIELDS].filter(key=>Object.hasOwn(fields,key)).map(key=>[key,fields[key]]));
 }
 function installProductionOrders(app,store,config,{fetchImpl=fetch,interval=1000}={}){
