@@ -2,7 +2,6 @@
 
 // Keep these amounts aligned with calculator.html's CONFIG and productPrice().
 const PRICES={regular:{base:{'7':85,'10':100,'12':125},colour:15,printed:40,custom:55},artist:{base:{'7':37,'10':42.5,'12':58.1},colour:10,printed:25,custom:35}};
-const PROMO='FATHERS DAY SPECIAL - 1x CLEAR 12IN + PRINTED JACKET + LABELS';
 
 function validateEstimate(fields){
  const artist=fields['Artist Order'],rush=fields.Rush,shipping=fields['Shipping Required'];
@@ -14,13 +13,10 @@ function validateEstimate(fields){
  const count=Number(match[1]||match[2]);
  if(count!==Number(match[3])||count*2!==Number(match[4])||'BDFH'[count-1]!==match[5]||size!==match[6]||fields.Speed!==match[7]||
   (count>1&&(size!=='12'||qty!==1||fields.Speed!=='33 RPM'))||count<1||count>4)throw Error('Invalid format summary');
- const promo=fields['Side A Length']===PROMO;
- if(fields['Side A Length']&&!promo)throw Error('Invalid promotion');
- if(promo&&(count!==1||size!=='12'||qty!==1||artist!=='No'||colour!=='Clear'||pack!=='Printed Jacket + Labels'||fields.Speed!=='33 RPM'))throw Error('Invalid promotion');
+ if(fields['Side A Length'])throw Error('Promotion is no longer available');
  if(pack==='Custom Finish Pack'&&colour==='Clear')throw Error('Invalid price choices');
  let expected;
  if(count>=3)expected=null;
- else if(promo)expected=120;
  else{
   const p=PRICES[artist==='Yes'?'artist':'regular'];
   expected=count===2&&artist==='No'?225:p.base[size]*qty;
