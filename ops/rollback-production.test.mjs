@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rollback,canonical,digest,gitBlob} from './rollback-production.mjs';
+import {rollback,validate,canonical,digest,gitBlob} from './rollback-production.mjs';
 
 const old=Buffer.from('<form>old</form>');
 const candidate=Buffer.from('<form>new</form>');
@@ -13,7 +13,7 @@ const manifest={version:1,releaseId:'rehearsal',repository:'crosstalkrecords/cro
  productionGatewayUrl:'https://customs-artwork.up.railway.app'};
 function fixture(overrides={}){
  let head=overrides.initialOld?manifest.oldHeadSha:manifest.candidateHeadSha,
-  form=overrides.initialOld?old:candidate,active=true,flow=blueprint,served=old,paused=false,pageReads=0;
+  form=overrides.initialOld||overrides.unchangedForm?old:candidate,active=true,flow=blueprint,served=old,paused=false,pageReads=0;
  const writes=[];
  const request=async(provider,target,options={})=>{
   if(provider==='github'){
@@ -44,6 +44,25 @@ function fixture(overrides={}){
  };
  return {request,writes};
 }
+test('dual URL manifest permits the original Pages file to remain identical',async()=>{
+ const dual={...manifest,candidateFormBlobSha:oldSha};
+ assert.equal(validate(dual),dual);
+ const dry=fixture({unchangedForm:true});
+ const check=await rollback(dual,{request:dry.request});
+ assert.equal(check.restored,true);
+ assert.deepEqual(dry.writes,[]);
+ const live=fixture({unchangedForm:true});
+ const reversed=await rollback(dual,{request:live.request,execute:true});
+ assert.equal(reversed.restored,true);
+ assert.deepEqual(live.writes,[{gatewayPause:{paused:true}}]);
+ assert.deepEqual(reversed.inFlightOrderIds,['order-1']);
+});
+test('dual URL rollback does not certify old Pages while it serves other bytes',async()=>{
+ const dual={...manifest,candidateFormBlobSha:oldSha};
+ const f=fixture({unchangedForm:true,served:candidate});
+ await assert.rejects(rollback(dual,{request:f.request,execute:true,pageAttempts:2,wait:async()=>{}}),/Pages has not verified/);
+ assert.deepEqual(f.writes,[{gatewayPause:{paused:true}}]);
+});
 test('dry run checks source and Make without writing',async()=>{
  const f=fixture();const r=await rollback(manifest,{request:f.request});
  assert.equal(r.restored,false);assert.deepEqual(f.writes,[]);
