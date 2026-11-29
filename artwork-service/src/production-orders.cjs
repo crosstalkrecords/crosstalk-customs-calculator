@@ -19,7 +19,7 @@ function available(config){
  let url;try{url=new URL(config.productionWebhookUrl);}catch(_){return false;}
  return config.productionIntakeEnabled===true&&config.testLabel!=='JOSH TEST'&&config.mode==='dropbox'&&
   config.dropboxRoot==='/Crosstalk Customs/Orders'&&url.protocol==='https:'&&url.hostname==='hook.eu1.make.com'&&
-  !url.username&&!url.password&&!!config.productionMakeApiKey&&!!config.publicOrigin&&!!config.staffSecret;
+  !url.username&&!url.password&&!!config.productionMakeApiKey&&!!config.publicOrigin&&!!config.staffSecret&&!!config.bindSecret;
 }
 function validateFields(fields){
  if(!fields||typeof fields!=='object'||Array.isArray(fields)||Object.keys(fields).length>FIELDS.size||
