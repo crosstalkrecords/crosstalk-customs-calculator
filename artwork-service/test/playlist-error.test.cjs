@@ -1,9 +1,12 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=require('node:http'),path=require('node:path');
 const {chromium}=require('playwright'),packaged=require('@sparticuz/chromium');
+const {execFileSync}=require('node:child_process');
 
 test('playlist import error cannot execute markup in the order form',async()=>{
- const html=await fs.readFile(path.resolve(__dirname,'../../calculator.html'),'utf8');
+ const root=path.resolve(__dirname,'../..');
+ execFileSync(process.execPath,['ops/build-release-form.mjs','https://candidate-only.up.railway.app'],{cwd:root});
+ const html=await fs.readFile(path.join(root,'calculator-production.html'),'utf8');
  const server=http.createServer((_,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html)}).listen(0,'127.0.0.1');
  await new Promise(resolve=>server.once('listening',resolve));
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||await packaged.executablePath(),args:packaged.args.filter(a=>!['--single-process','--disable-web-security','--disable-site-isolation-trials'].includes(a))});
