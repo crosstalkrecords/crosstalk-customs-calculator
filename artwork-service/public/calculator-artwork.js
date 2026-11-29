@@ -13,7 +13,7 @@
  const box=document.createElement('section');box.className='artwork-designer-entry';
  box.innerHTML='<h3 class="artwork-intro-copy">Upload your own images or create something new in our Packaging Designer.</h3><button type="button" class="btn" id="openArtworkDesigner">Open Packaging Designer</button><p class="artwork-return-copy">'+(testPreview?'Your choices and tracklist are saved in this tab for up to 24 hours. When you finish designing, you will return to this Extras page.':'Keep this form tab open while designing. When you finish, you will return to this Extras page with your answers here.')+'</p><p id="artworkOrderStatus" role="status" aria-live="polite">No designer artwork attached.</p>';
  const style=document.createElement('style');style.textContent='.artwork-designer-entry{margin:16px 0 20px}.artwork-designer-entry .artwork-intro-copy{font-size:1.12rem;font-weight:750;line-height:1.35;margin:0 0 12px;color:#292725}.artwork-designer-entry #openArtworkDesigner{display:block;width:100%;margin:0 0 10px;padding:16px;font-size:1.08rem}.artwork-return-copy{margin:0 0 6px;line-height:1.5}.artwork-designer-entry #artworkOrderStatus{margin:8px 0 0}';document.head.append(style);
- document.getElementById('promoLookSummary').after(box);
+ artworkStep.querySelector('.lede').after(box);
  const input=document.createElement('input');input.type='hidden';input.name=testPreview?'Artwork Job ID':'Artwork Reference';form.append(input);
  const review=document.createElement('p');review.className='muted artwork-review';
  document.getElementById('review')?.after(review);
@@ -35,9 +35,10 @@
   }else sessionStorage.removeItem(referenceKey);
  }catch(_){sessionStorage.removeItem(referenceKey);}
  function updateAvailability(){
-  const printed=!document.getElementById('promoLookSummary').classList.contains('hidden')||['Printed Jacket + Labels','Custom Finish Pack'].includes(form.querySelector('#packs .choice.selected')?.dataset.pack);
+  const promo=document.getElementById('promoLookSummary');
+  const printed=(promo&&!promo.classList.contains('hidden'))||['Printed Jacket + Labels','Custom Finish Pack'].includes(form.querySelector('#packs .choice.selected')?.dataset.pack);
   input.disabled=!printed;
-  if(!printed){if(!status.textContent.startsWith('Choose Printed Jacket'))status.textContent='Choose a printed packaging option above to use the designer. Standard packaging does not include printed artwork.';}
+  if(!printed){if(!status.textContent.startsWith('Choose Printed Jacket'))status.textContent='Choose a printed packaging option below to use the designer. Standard packaging does not include printed artwork.';}
   else if(input.value)status.textContent=attachedCopy;
   else if(status.textContent.startsWith('Choose '))status.textContent='No designer artwork attached. You can also supply finished artwork after ordering.';
   review.textContent=printed?(input.value?'Designer artwork attached. Review each cover and label surface before submitting.':testPreview?'Artwork: no designer artwork attached; you may supply files after ordering.':'Artwork: upload finished files after ordering, or return to Make It Yours to use the designer.'):'Standard packaging: no printed artwork included.';
@@ -48,7 +49,7 @@
  form.addEventListener('click',()=>queueMicrotask(updateAvailability));
  updateAvailability();
  document.getElementById('openArtworkDesigner').onclick=()=>{
-  if(input.disabled){status.textContent='Choose Printed Jacket + Labels or Custom Finish Pack above, then open the Packaging Designer. Your price will update only when you choose a packaging option.';form.querySelector('#packs [data-pack="Printed Jacket + Labels"]')?.focus();return;}
+  if(input.disabled){status.textContent='Choose Printed Jacket + Labels or Custom Finish Pack below, then open the Packaging Designer. Your price will update only when you choose a packaging option.';form.querySelector('#packs [data-pack="Printed Jacket + Labels"]')?.focus();return;}
   const url=new URL('/designer.html',serviceOrigin);
   url.searchParams.set('artworkSession',session);
   url.searchParams.set('returnOrigin',location.origin);
