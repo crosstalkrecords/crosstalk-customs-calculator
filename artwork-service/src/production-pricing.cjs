@@ -33,4 +33,4 @@ function validateEstimate(fields){
  else if(!/^\d+\.\d{2}$/.test(supplied)||Number(supplied)!==Number(expected.toFixed(2)))throw Error('Estimate does not match selections');
  return fields;
 }
-module.exports={validateEstimate};
+module.exports={validateEstimate,PRICES};
