@@ -38,6 +38,8 @@ if(!oldMode)throw Error('Promotion mode controls changed');
 once(oldMode[0],"function updateModeScreens(){$('regularRecordControls').classList.remove('hidden');$('regularLookControls').classList.remove('hidden');$('packagingHelp').classList.toggle('hidden',state.pack==='Standard');$('artHelp').classList.toggle('hidden',state.pack==='Standard')}");
 removeUntil("$('promoInfo').onclick=", "$('regularStart').onclick=");
 once("const promoNote=state.promo?' This switches you out of the single-LP Father\\'s Day Special.':'';","const promoNote='';");
+// Escape playlist API error text in the release form without editing the fallback.
+once('String(err.message||err)}', 'esc(err.message||err)}');
 if(/Father's Day|FATHER'S DAY|FATHERS DAY|promoStart|promoInfo|CONFIG\.promo/.test(candidate))throw Error('Candidate still contains the old promotion');
 candidate=candidate.replace('</script></body></html>',`</script><script src="${host}/calculator-artwork.js"></script><script src="${host}/production-orders.js"></script></body></html>`);
 if(candidate.includes('hook.eu1.make.com')||candidate===live)throw Error('Candidate still contains the old direct Make submission');
