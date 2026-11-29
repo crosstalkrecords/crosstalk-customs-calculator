@@ -34,7 +34,7 @@ The preferred active route omits a mid-flow Webhook Response so Make's default q
 
 1. Obtain a separate production-capable Dropbox authorization for the unchanged Orders root and configure the restricted Railway Make webhook key, endpoint and callback binding. No secrets go in this repo.
 2. Save the complete inactive route, inspect every module connection and mapping, then exercise isolated orders for priced/quote, artwork/no artwork, shipping/artist variants, duplicate and partial failure. Independently read back Airtable, Dropbox, mail and ZIP delivery.
-3. Deploy the reviewed gateway code with intake/delivery still disabled and run its full suite. Publish the separate candidate Pages file while the old `calculator.html` remains byte-identical, test hosted desktop/mobile and rehearse safe-page iframe switching and reversal using the actual candidate URL.
+3. Deploy the reviewed gateway code with intake/delivery still disabled and run its full suite. Publish the separate candidate Pages file with a clean one-file `main` commit, without merging the 214-commit review branch; require the old `calculator.html` to remain byte-identical, then test hosted desktop/mobile and rehearse safe-page iframe switching and reversal using the actual candidate URL.
 4. Capture release manifest and rollback operator steps. Obtain a specific live approval before enabling acceptance or changing the Common Ground iframe. Primary rollback is publishing the unchanged old iframe URL; the Pages repair script is secondary and cannot reverse sent mail, accepted orders or invoices.
 
 ## Credential check
