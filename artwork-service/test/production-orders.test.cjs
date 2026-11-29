@@ -6,7 +6,7 @@ const {available}=require('../src/production-orders.cjs');
 const baseConfig=root=>({dataDir:root,bindSecret:'b'.repeat(40),staffSecret:'s'.repeat(40),origins:['https://crosstalkrecords.github.io'],
  publicOrigin:'https://candidate.example',mode:'dropbox',dropboxRoot:'/Crosstalk Customs/Orders',refreshToken:'dummy',clientId:'dummy',clientSecret:'dummy',
  productionIntakeEnabled:true,productionWebhookUrl:'https://hook.eu1.make.com/candidateonly',productionMakeApiKey:'candidateonly'});
-const fields={'Customer Name':'Ada Example',Email:'ada@example.org','Custom Field 1':'0400000000',Packaging:'Standard',Quantity:'1','Record Size':'7',Speed:'45 RPM',Tracklist:'FORMAT: 1 disc | 1 disc | 2 sides (A-B) | 7in | 45 RPM'};
+const fields={'Customer Name':'Ada Example',Email:'ada@example.org','Custom Field 1':'0400000000','Artist Order':'No',Rush:'off','Shipping Required':'off','Vinyl Colour':'Clear',Sides:'Double','Side A Length':'','Estimated Price Given':'85.00',Packaging:'Standard',Quantity:'1','Record Size':'7',Speed:'45 RPM',Tracklist:'FORMAT: 1 disc | 1 disc | 2 sides (A-B) | 7in | 45 RPM'};
 const id='11111111-1111-4111-8111-111111111111',key=crypto.randomBytes(32).toString('base64url');
 async function setup(fetchImpl){
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'production-order-'));
@@ -33,7 +33,7 @@ test('production gateway deduplicates an ordinary order, requires trusted outcom
   await until(()=>sent.length===1);
   assert.equal(sent[0]['Artwork Cover'],'None');assert.equal(sent[0]['Artwork Labels'],'None');
   assert.equal(sent[0]['Artwork Surfaces'],'None');
-  assert.equal((await f.request('/v1/production-orders',{method:'POST',body:{...body,fields:{...fields,Quantity:'2'}}})).status,409);
+  assert.equal((await f.request('/v1/production-orders',{method:'POST',body:{...body,fields:{...fields,Quantity:'2','Estimated Price Given':'170.00'}}})).status,409);
   assert.equal((await f.request('/v1/production-orders/'+id,{orderKey:'wrong'})).status,422);
   const ledger=await f.request('/internal/production-ledger',{staff:true});assert.equal(ledger.data.items.length,1);
   const outcome={submissionId:id,requestFingerprint:sent[0]['Request Fingerprint'],airtableRecordId:'rec12345678901234',
@@ -91,7 +91,7 @@ test('one artwork capability binds only to the exact returned order folder',asyn
   const draft=f.service.store.create(),reference=draft.id+'.'+draft.token;
   f.service.store.db.prepare("UPDATE jobs SET state='ready',project=? WHERE id=?")
    .run(JSON.stringify({surfaces:{front:[{type:'text'}],back:[],labelA:[],labelB:[]},backgrounds:{labelA:{type:'solid',color:'#000000'}}}),draft.id);
-  const body={submissionId:id,clientKey:key,artworkReference:reference,fields:{...fields,Packaging:'Printed Jacket + Labels'}};
+  const body={submissionId:id,clientKey:key,artworkReference:reference,fields:{...fields,Packaging:'Printed Jacket + Labels','Estimated Price Given':'125.00'}};
   assert.equal((await f.request('/v1/production-orders',{method:'POST',body})).status,202);
   assert.equal((await f.request('/v1/production-orders',{method:'POST',body:{...body,submissionId:crypto.randomUUID(),clientKey:crypto.randomBytes(32).toString('base64url')}})).status,409);
   await until(()=>sent.length===1);
