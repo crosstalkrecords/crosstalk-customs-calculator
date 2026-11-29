@@ -15,7 +15,7 @@
 | Role | Pages file / URL | Rule |
 | --- | --- | --- |
 | Preserved fallback | `calculator.html` at `https://crosstalkrecords.github.io/crosstalk-customs-calculator/calculator.html` | Leave its exact bytes untouched through the release and rollback window. It continues to submit only to existing Make Customer Intake `4762364`. |
-| New candidate | `calculator-production.html` at `https://crosstalkrecords.github.io/crosstalk-customs-calculator/calculator-production.html` | Generate from the reviewed builder, publish on `main` **alongside** the old file only after separate approval, and verify its served digest before changing the iframe. It submits through the distinct gateway and protected Make scenario, never through the old hook. |
+| New candidate | `calculator-production.html` at `https://crosstalkrecords.github.io/crosstalk-customs-calculator/calculator-production.html` | Generate from the reviewed builder, publish with a clean **one-file** `main` commit **alongside** the old file only after separate approval, and verify its served digest before changing the iframe. Do not merge the 214-commit JOSH TEST review branch into the Pages source. It submits through the distinct gateway and protected Make scenario, never through the old hook. |
 
 Publishing the candidate file is a GitHub Pages build, but it happens **before** the customer route changes. The candidate intake remains disabled while its public file is being published. The old iframe continues to point to `calculator.html` throughout preparation.
 
