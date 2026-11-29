@@ -28,7 +28,11 @@ test('release form sends one ordinary order to gateway, survives refresh and sho
   await page.locator('#regularStart').click();await page.locator('#sizes [data-size="7"]').click();
   await page.locator('[data-step="1"] [data-next="2"]').click();
   await page.getByText('Prefer to type a tracklist manually?').click();await page.locator('#manual').fill('A1 - original composition');
-  await page.locator('[data-step="2"] [data-next="3"]').click();await page.locator('[data-step="3"] [data-next="4"]').click();
+  await page.locator('[data-step="2"] [data-next="3"]').click();
+  assert.equal(await page.locator('#openArtworkDesigner').isVisible(),true,'candidate shows designer entry with Standard selected');
+  await page.locator('#openArtworkDesigner').click();
+  assert.match(await page.locator('#artworkOrderStatus').innerText(),/Choose Printed Jacket \+ Labels or Custom Finish Pack below/);
+  await page.locator('[data-step="3"] [data-next="4"]').click();
   await page.locator('.audio[data-audio="have"]').click();await page.locator('[data-step="4"] [data-next="5"]').click();
   await page.locator('input[name="Customer Name"]').fill('Ada Example');await page.locator('input[name="Email"]').fill('ada@example.org');
   await page.locator('input[name="Custom Field 1"]').fill('0400000000');await page.locator('#terms').check();
