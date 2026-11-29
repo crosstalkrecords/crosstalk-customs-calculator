@@ -2,6 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const {makeApp}=require('../src/server.cjs');
+const {available}=require('../src/production-orders.cjs');
 const baseConfig=root=>({dataDir:root,bindSecret:'b'.repeat(40),staffSecret:'s'.repeat(40),origins:['https://crosstalkrecords.github.io'],
  publicOrigin:'https://candidate.example',mode:'dropbox',dropboxRoot:'/Crosstalk Customs/Orders',refreshToken:'dummy',clientId:'dummy',clientSecret:'dummy',
  productionIntakeEnabled:true,productionWebhookUrl:'https://hook.eu1.make.com/candidateonly',productionMakeApiKey:'candidateonly'});
@@ -19,6 +20,10 @@ async function setup(fetchImpl){
  },async close(){await new Promise(resolve=>server.close(resolve));await service.close();await fs.rm(root,{recursive:true,force:true})}};
 }
 async function until(fn){for(let i=0;i<80;i++){const v=await fn();if(v)return v;await new Promise(r=>setTimeout(r,20));}throw Error('Timed out waiting for isolated dispatch');}
+test('intake stays closed without the trusted outcome binding secret',()=>{
+ const config=baseConfig('/unused');assert.equal(available(config),true);
+ delete config.bindSecret;assert.equal(available(config),false);
+});
 test('production gateway deduplicates an ordinary order, requires trusted outcome, and pauses new intake',async()=>{
  const sent=[];const f=await setup(async(_url,options)=>{sent.push(JSON.parse(options.body));return {ok:true,text:async()=> 'Accepted'};});
  try{
