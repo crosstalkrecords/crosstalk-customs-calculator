@@ -10,7 +10,7 @@ function validate(m){
  if(!m||m.version!==1||m.repository!=='crosstalkrecords/crosstalk-customs-calculator'||m.branch!=='main'||
     !/^https:\/\/crosstalkrecords\.github\.io\/crosstalk-customs-calculator\/calculator\.html$/.test(m.pagesUrl)||
     ![m.oldHeadSha,m.candidateHeadSha,m.oldFormBlobSha,m.candidateFormBlobSha].every(sha)||
-    m.oldHeadSha===m.candidateHeadSha||m.oldFormBlobSha===m.candidateFormBlobSha||
+    m.oldHeadSha===m.candidateHeadSha||
     !/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(m.releaseId||'')||
     m.liveMakeScenarioId!==4762364||m.liveMakeHookId!==2620320||m.liveMakeWasActive!==true||
     !/^[a-f0-9]{64}$/.test(m.liveMakeBlueprintSha256||'')||m.oldMakeUnchanged!==true||
