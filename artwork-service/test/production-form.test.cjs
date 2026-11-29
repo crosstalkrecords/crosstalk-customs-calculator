@@ -57,7 +57,7 @@ test('release form sends one ordinary order to gateway, survives refresh and sho
    const bytes=crypto.getRandomValues(new Uint8Array(32));const key=btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
    const response=await fetch(base+'/v1/production-orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({submissionId:crypto.randomUUID(),clientKey:key,fields})});
    return {status:response.status,body:await response.json()};
-  },{base,fields:{'Customer Name':'Bea Example',Email:'bea@example.org','Custom Field 1':'0400000001',Packaging:'Standard',Quantity:'1','Record Size':'7',Speed:'45 RPM',Tracklist:'A1 - original composition'}});
+  },{base,fields:{'Customer Name':'Bea Example',Email:'bea@example.org','Custom Field 1':'0400000001',Packaging:'Standard',Quantity:'1','Record Size':'7',Speed:'45 RPM',Sides:'Double','Artist Order':'No',Rush:'off','Shipping Required':'off','Vinyl Colour':'Clear','Side A Length':'',Tracklist:'FORMAT: 1 disc | 1 disc | 2 sides (A-B) | 7in | 45 RPM\n\nA1 - original composition','Estimated Price Given':'85.00'}});
   assert.equal(cross.status,202);assert.equal(cross.body.state,'queued');
  }finally{await browser?.close();await new Promise(resolve=>formHost.close(resolve));await new Promise(resolve=>server.close(resolve));await service.close();fs.rmSync(dir,{recursive:true,force:true});}
 });
