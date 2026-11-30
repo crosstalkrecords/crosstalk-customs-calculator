@@ -20,7 +20,8 @@ function available(config){
  let url;try{url=new URL(config.productionWebhookUrl);}catch(_){return false;}
  return config.productionIntakeEnabled===true&&config.testLabel!=='JOSH TEST'&&config.mode==='dropbox'&&
   config.dropboxRoot==='/Crosstalk Customs/Orders'&&url.protocol==='https:'&&url.hostname==='hook.eu1.make.com'&&
-  !url.username&&!url.password&&!!config.productionMakeApiKey&&!!config.publicOrigin&&!!config.staffSecret&&!!config.bindSecret;
+  !url.username&&!url.password&&!!config.productionMakeApiKey&&!!config.publicOrigin&&!!config.staffSecret&&!!config.bindSecret&&
+  (config.rehearsalOnly!==true||(UUID.test(config.rehearsalSubmissionId||'')&&/^[a-f0-9]{64}$/.test(config.rehearsalEmailSha256||'')));
 }
 function validateFields(fields){
  if(!fields||typeof fields!=='object'||Array.isArray(fields)||Object.keys(fields).length>FIELDS.size||
@@ -45,8 +46,10 @@ function installProductionOrders(app,store,config,{fetchImpl=fetch,interval=1000
  // A crash during dispatch has an unknown downstream outcome; never replay it.
  store.db.prepare("UPDATE production_submissions SET state='unknown',updated=? WHERE state='dispatching'").run(Date.now());
  const paused=()=>store.db.prepare("SELECT value FROM production_control WHERE name='paused'").get().value==='1';
- const staff=req=>safeEqual(req.get('Authorization'),'Bearer '+config.staffSecret);
+ const staff=req=>!!config.staffSecret&&safeEqual(req.get('Authorization'),'Bearer '+config.staffSecret);
  const trusted=req=>safeEqual(req.get('Authorization'),'Bearer '+config.bindSecret);
+ const rehearsable=(id,email)=>config.rehearsalOnly!==true||(safeEqual(id,config.rehearsalSubmissionId)&&
+  typeof email==='string'&&safeEqual(hash(email.trim().toLowerCase()),config.rehearsalEmailSha256));
  const sameOrigin=req=>{
   const origin=req.get('Origin');
   if(origin)return config.origins.includes(origin);
@@ -68,7 +71,13 @@ function installProductionOrders(app,store,config,{fetchImpl=fetch,interval=1000
    .run(Date.now(),Date.now()-10*60*1000);
   // Pausing stops new acceptance, not work already durably accepted.
   if(closed||inFlight||!available(config))return;
-  const row=store.db.prepare("SELECT * FROM production_submissions WHERE state='queued' ORDER BY created,id LIMIT 1").get();
+  const row=config.rehearsalOnly===true
+   ?store.db.prepare("SELECT * FROM production_submissions WHERE state='queued' AND id=? LIMIT 1").get(config.rehearsalSubmissionId)
+   :store.db.prepare("SELECT * FROM production_submissions WHERE state='queued' ORDER BY created,id LIMIT 1").get();
+  if(row&&config.rehearsalOnly===true){
+   let email;try{email=JSON.parse(row.payload).Email;}catch(_){return;}
+   if(!rehearsable(row.id,email))return;
+  }
   if(!row||!store.db.prepare("UPDATE production_submissions SET state='dispatching',updated=? WHERE id=? AND state='queued'").run(Date.now(),row.id).changes)return;
   inFlight=(async()=>{
    try{
@@ -90,6 +99,10 @@ function installProductionOrders(app,store,config,{fetchImpl=fetch,interval=1000
   if(!available(config)||paused())return res.status(503).json({error:'Order intake is temporarily unavailable'});
   if(!sameOrigin(req))return res.status(403).json({error:'Order origin is not allowed'});
   const v=req.body||{},id=v.submissionId,key=v.clientKey,reference=v.artworkReference||'';
+  // The already published candidate page must remain closed to everyone
+  // except the one operator-selected synthetic order during rehearsal. The
+  // UUID and email digest are server-side only; neither appears in the page.
+  if(!rehearsable(id,v.fields?.Email))return res.status(503).json({error:'Order intake is temporarily unavailable'});
   if(typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['submissionId','clientKey','artworkReference','fields'].includes(k))||
    !UUID.test(id||'')||typeof key!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(key)||
    typeof reference!=='string'||(reference&&!REFERENCE.test(reference)))return res.status(422).json({error:'Invalid order submission'});
@@ -165,7 +178,9 @@ function installProductionOrders(app,store,config,{fetchImpl=fetch,interval=1000
   res.json({paused:paused()});
  });
  app.get('/internal/production-ledger',(req,res)=>{
-  if(!available(config)||!staff(req))return res.status(401).json({error:'Unauthorised'});
+  // Recovery must remain readable after intake has been paused or its
+  // delivery configuration has failed; it has no customer details or secrets.
+  if(!staff(req))return res.status(401).json({error:'Unauthorised'});
   const rows=store.db.prepare("SELECT id,created,updated,state,airtable_id,reference IS NOT NULL AS has_artwork,review_stage FROM production_submissions ORDER BY created,id").all();
   res.json({paused:paused(),items:rows.map(r=>({submissionId:r.id,createdAt:r.created,updatedAt:r.updated,state:r.state,airtableRecordId:r.airtable_id||null,hasArtwork:!!r.has_artwork,reviewStage:r.review_stage||null}))});
  });

@@ -1,16 +1,16 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const {makeApp}=require('../src/server.cjs');
+const {makeApp,environment}=require('../src/server.cjs');
 const {available}=require('../src/production-orders.cjs');
 const baseConfig=root=>({dataDir:root,bindSecret:'b'.repeat(40),staffSecret:'s'.repeat(40),origins:['https://crosstalkrecords.github.io'],
  publicOrigin:'https://candidate.example',mode:'dropbox',dropboxRoot:'/Crosstalk Customs/Orders',refreshToken:'dummy',clientId:'dummy',clientSecret:'dummy',
  productionIntakeEnabled:true,productionWebhookUrl:'https://hook.eu1.make.com/candidateonly',productionMakeApiKey:'candidateonly'});
 const fields={'Customer Name':'Ada Example',Email:'ada@example.org','Custom Field 1':'0400000000','Artist Order':'No',Rush:'off','Shipping Required':'off','Vinyl Colour':'Clear',Sides:'Double','Side A Length':'','Estimated Price Given':'85.00',Packaging:'Standard',Quantity:'1','Record Size':'7',Speed:'45 RPM',Tracklist:'FORMAT: 1 disc | 1 disc | 2 sides (A-B) | 7in | 45 RPM'};
 const id='11111111-1111-4111-8111-111111111111',key=crypto.randomBytes(32).toString('base64url');
-async function setup(fetchImpl){
+async function setup(fetchImpl,overrides={}){
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'production-order-'));
- const service=makeApp(baseConfig(root),{worker:{interval:999999},productionOrders:{fetchImpl,interval:30}});
+ const service=makeApp({...baseConfig(root),...overrides},{worker:{interval:999999},productionOrders:{fetchImpl,interval:30}});
  const server=service.app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
  const url='http://127.0.0.1:'+server.address().port;
  return {service,url,async request(route,{method='GET',body,staff=false,bind=false,orderKey}={}){
@@ -23,6 +23,76 @@ async function until(fn){for(let i=0;i<80;i++){const v=await fn();if(v)return v;
 test('intake stays closed without the trusted outcome binding secret',()=>{
  const config=baseConfig('/unused');assert.equal(available(config),true);
  delete config.bindSecret;assert.equal(available(config),false);
+});
+test('environment selects a distinct fail-closed rehearsal mode',()=>{
+ const names=['ARTWORK_PRODUCTION_INTAKE','ARTWORK_REHEARSAL_SUBMISSION_ID','ARTWORK_REHEARSAL_EMAIL_SHA256'];
+ const saved=names.map(name=>process.env[name]);
+ try{
+  process.env.ARTWORK_PRODUCTION_INTAKE='disabled';
+  assert.equal(environment().productionIntakeEnabled,false);
+  process.env.ARTWORK_PRODUCTION_INTAKE='rehearsal';
+  process.env.ARTWORK_REHEARSAL_SUBMISSION_ID=id;
+  process.env.ARTWORK_REHEARSAL_EMAIL_SHA256=crypto.createHash('sha256').update(fields.Email).digest('hex');
+  assert.equal(environment().rehearsalOnly,true);
+  assert.equal(environment().productionIntakeEnabled,true);
+  process.env.ARTWORK_PRODUCTION_INTAKE='enabled';
+  assert.equal(environment().rehearsalOnly,false);
+ }finally{names.forEach((name,i)=>saved[i]===undefined?delete process.env[name]:process.env[name]=saved[i]);}
+});
+test('rehearsal accepts only the operator-selected UUID and email, without dispatching other requests',async()=>{
+ const sent=[];
+ const rehearsal={rehearsalOnly:true,rehearsalSubmissionId:id,rehearsalEmailSha256:crypto.createHash('sha256').update(fields.Email).digest('hex')};
+ assert.equal(available({...baseConfig('/unused'),rehearsalOnly:true}),false,'incomplete rehearsal gate fails closed');
+ const f=await setup(async(_url,options)=>{sent.push(JSON.parse(options.body));return {ok:true,text:async()=> 'Accepted'};},rehearsal);
+ try{
+  // A queued row left by an earlier configuration must not slip through the
+  // rehearsal dispatch loop merely because the gateway was restarted.
+  const other=crypto.randomUUID(),now=Date.now()-1000;
+  f.service.store.db.prepare("INSERT INTO production_submissions(id,client_hash,request_hash,created,updated,state,payload) VALUES(?,?,?,?,?,'queued',?)")
+   .run(other,'0'.repeat(64),'0'.repeat(64),now,now,JSON.stringify(fields));
+  await new Promise(resolve=>setTimeout(resolve,100));
+  assert.equal(sent.length,0);
+  const wrongId=await f.request('/v1/production-orders',{method:'POST',body:{submissionId:crypto.randomUUID(),clientKey:key,fields}});
+  assert.equal(wrongId.status,503);
+  const wrongEmail=await f.request('/v1/production-orders',{method:'POST',body:{submissionId:id,clientKey:key,fields:{...fields,Email:'other@example.org'}}});
+  assert.equal(wrongEmail.status,503);
+  assert.equal((await f.request('/internal/production-ledger',{staff:true})).data.items.length,1);
+  assert.equal(sent.length,0);
+  assert.equal((await f.request('/v1/production-orders',{method:'POST',body:{submissionId:id,clientKey:key,fields}})).status,202);
+  await until(()=>sent.length===1);
+  assert.equal(sent[0]['Submission ID'],id);
+  assert.equal((await f.request('/v1/production-orders',{method:'POST',body:{submissionId:crypto.randomUUID(),clientKey:key,fields}})).status,503);
+  assert.equal((await f.request('/internal/production-ledger',{staff:true})).data.items.length,2);
+  assert.equal(sent.length,1);
+ }finally{await f.close();}
+});
+test('rehearsal will not dispatch a stale queued row with the allowed ID but a different email',async()=>{
+ let calls=0;
+ const f=await setup(async()=>{calls++;return {ok:true,text:async()=> 'Accepted'};},{
+  rehearsalOnly:true,rehearsalSubmissionId:id,rehearsalEmailSha256:crypto.createHash('sha256').update(fields.Email).digest('hex')
+ });
+ try{
+  const now=Date.now()-1000;
+  f.service.store.db.prepare("INSERT INTO production_submissions(id,client_hash,request_hash,created,updated,state,payload) VALUES(?,?,?,?,?,'queued',?)")
+   .run(id,'0'.repeat(64),'0'.repeat(64),now,now,JSON.stringify({...fields,Email:'other@example.org'}));
+  await new Promise(resolve=>setTimeout(resolve,100));
+  assert.equal(calls,0);
+  assert.equal((await f.request('/internal/production-ledger',{staff:true})).data.items[0].state,'queued');
+ }finally{await f.close();}
+});
+test('staff can read the candidate ledger while intake and delivery are disabled',async()=>{
+ const f=await setup(async()=>{throw Error('No dispatch expected');},{productionIntakeEnabled:false,mode:'disabled'});
+ try{
+  assert.equal((await f.request('/internal/production-ledger')).status,401);
+  const ledger=await f.request('/internal/production-ledger',{staff:true});
+  assert.equal(ledger.status,200);assert.deepEqual(ledger.data.items,[]);
+  assert.equal((await f.request('/v1/production-orders',{method:'POST',body:{submissionId:id,clientKey:key,fields}})).status,503);
+ }finally{await f.close();}
+ const noStaff=await setup(async()=>{throw Error('No dispatch expected');},{productionIntakeEnabled:false,mode:'disabled',staffSecret:undefined});
+ try{
+  const res=await fetch(noStaff.url+'/internal/production-ledger',{headers:{Authorization:'Bearer undefined'}});
+  assert.equal(res.status,401,'a missing staff secret must never authenticate');
+ }finally{await noStaff.close();}
 });
 test('production gateway deduplicates an ordinary order, requires trusted outcome, and pauses new intake',async()=>{
  const sent=[];const f=await setup(async(_url,options)=>{sent.push(JSON.parse(options.body));return {ok:true,text:async()=> 'Accepted'};});
