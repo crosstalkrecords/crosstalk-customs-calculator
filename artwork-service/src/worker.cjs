@@ -7,9 +7,15 @@ const {deliver,staffFileStem}=require('./delivery.cjs');
 const ROOT=path.resolve(__dirname,'..');
 async function runRenderer(dir){
  await new Promise((resolve,reject)=>{
-  const child=spawn(process.execPath,['--max-old-space-size=1200',path.join(__dirname,'render-job.cjs'),dir],{stdio:'ignore'});
+  const diagnostic=process.env.ARTWORK_PRODUCTION_INTAKE==='rehearsal';
+  const child=spawn(process.execPath,['--max-old-space-size=1200',path.join(__dirname,'render-job.cjs'),dir],{stdio:['ignore','ignore',diagnostic?'pipe':'ignore']});
+  let stderr='';
+  if(diagnostic)child.stderr.on('data',chunk=>{stderr=(stderr+String(chunk)).slice(-2000);});
   const timer=setTimeout(()=>{child.kill('SIGKILL');reject(Error('Conversion timeout'));},240000);
-  child.on('error',e=>{clearTimeout(timer);reject(e);});child.on('exit',code=>{clearTimeout(timer);code===0?resolve():reject(Error('Conversion failed'));});
+  child.on('error',e=>{clearTimeout(timer);reject(e);});child.on('exit',(code,signal)=>{clearTimeout(timer);if(code===0)return resolve();
+   if(diagnostic)console.warn('Artwork renderer diagnostic: '+JSON.stringify({code,signal,stderr:stderr.replace(/\s+/g,' ').slice(0,700)}));
+   reject(Error('Conversion failed'));
+  });
  });
 }
 async function archiveJob(store,job,config={}){
