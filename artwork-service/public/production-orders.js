@@ -52,6 +52,14 @@
     body:JSON.stringify({submissionId:record.id,clientKey:record.key,artworkReference:form.elements.namedItem('Artwork Reference')?.disabled?'':form.elements.namedItem('Artwork Reference')?.value||'',fields})});
    const outcome=await response.json();
    if(response.status===202||response.ok){hold('Your order is being processed. Keep this tab open for the upload link.');void poll();return;}
+   // The gateway returns this exact 503 before it saves an order. Release the
+   // local submission lock so a temporarily disabled intake can be retried.
+   // A proxy 503, malformed response, or any uncertain outcome stays locked
+   // for staff reconciliation rather than risking a duplicate order.
+   if(response.status===503&&outcome.error==='Order intake is temporarily unavailable'){
+    sessionStorage.removeItem(keyName);record=null;button.disabled=false;button.textContent='Place My Order';
+    alert('Orders are temporarily unavailable. Please contact Crosstalk or try again later.');return;
+   }
    if(response.status===422){sessionStorage.removeItem(keyName);record=null;button.disabled=false;button.textContent='Place My Order';alert(outcome.error||'Please check your order details and try again.');return;}
    hold('We cannot confirm whether the order was accepted. Contact Crosstalk with the reference below.');
   }catch(_){hold('We cannot confirm whether the order was accepted. Contact Crosstalk with the reference below.');void poll();}
