@@ -48,9 +48,10 @@
  }
  // The calculator changes packaging in its click handlers. Read the final
  // selected choice after those handlers, including the fixed-price promo.
- form.addEventListener('click',()=>queueMicrotask(updateAvailability));
+ form.addEventListener('click',event=>{if(!event.target.closest('#openArtworkDesigner'))queueMicrotask(updateAvailability);});
  updateAvailability();
  document.getElementById('openArtworkDesigner').onclick=()=>{
+  updateAvailability();
   const url=new URL('/designer.html',serviceOrigin);
   url.searchParams.set('artworkSession',session);
   url.searchParams.set('returnOrigin',location.origin);
