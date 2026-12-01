@@ -94,6 +94,28 @@ test('staff can read the candidate ledger while intake and delivery are disabled
   assert.equal(res.status,401,'a missing staff secret must never authenticate');
  }finally{await noStaff.close();}
 });
+test('independent watch reports uncertain and stale stages without exposing order details',async()=>{
+ const f=await setup(async()=>{throw Error('No dispatch expected');},{productionIntakeEnabled:false,mode:'disabled'});
+ try{
+  const now=Date.now(),db=f.service.store.db;
+  for(const [suffix,state,age] of [['1','queued',6*60*1000],['2','dispatching',11*60*1000],
+   ['3','manual_review',1000],['4','complete',20*60*1000],['5','queued',1000]]){
+   db.prepare('INSERT INTO production_submissions(id,client_hash,request_hash,created,updated,state,payload,review_stage) VALUES(?,?,?,?,?,?,?,?)')
+    .run(`11111111-1111-4111-8111-11111111111${suffix}`,'0'.repeat(64),'0'.repeat(64),now-age,now-age,state,
+     JSON.stringify({...fields,Email:'private@example.org'}),state==='manual_review'?'dropbox_unavailable':null);
+  }
+  assert.equal((await f.request('/internal/production-watch')).status,401);
+  assert.equal((await f.request('/internal/production-watch',{staff:true})).status,401);
+  const watch=await f.request('/internal/production-watch',{bind:true});
+  assert.equal(watch.status,200);assert.equal(watch.data.paused,false);
+  assert.deepEqual(watch.data.attention.map(x=>x.state),['dispatching','queued','manual_review']);
+  assert.equal(watch.data.attention[2].reviewStage,'dropbox_unavailable');
+  assert.match(watch.data.fingerprint,/^[a-f0-9]{64}$/);
+  assert.equal((await f.request('/internal/production-watch',{bind:true})).data.fingerprint,watch.data.fingerprint);
+  assert.equal(JSON.stringify(watch.data).includes('private@example.org'),false);
+  assert.equal(JSON.stringify(watch.data).includes('client_hash'),false);
+ }finally{await f.close();}
+});
 test('production gateway deduplicates an ordinary order, requires trusted outcome, and pauses new intake',async()=>{
  const sent=[];const f=await setup(async(_url,options)=>{sent.push(JSON.parse(options.body));return {ok:true,text:async()=> 'Accepted'};});
  try{
