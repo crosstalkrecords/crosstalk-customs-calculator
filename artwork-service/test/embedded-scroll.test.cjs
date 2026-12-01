@@ -56,6 +56,7 @@ for(const width of [1440,390])test(`embedded candidate uses one page scrollbar a
   await form.locator('#tracksA .tn').fill('Scroll test');
   for(let i=0;i<34;i++)await form.locator('#sideB .add').click();
   await page.waitForFunction(()=>document.getElementById('crosstalk-customs-staging').offsetHeight>2000);
+  await page.waitForFunction(()=>{const f=document.getElementById('crosstalk-customs-staging');return f.offsetHeight===f.parentElement.offsetHeight;});
   assert.equal(await wrapper.evaluate(el=>el.offsetHeight),await iframe.evaluate(el=>el.offsetHeight));
   const tall=await iframe.evaluate(el=>el.offsetHeight);
   const innerTall=await form.locator('body').evaluate(()=>({client:document.scrollingElement.clientHeight,scroll:document.scrollingElement.scrollHeight}));
