@@ -41,6 +41,9 @@ test('release form sends one ordinary order to gateway, survives refresh and sho
   assert.match(await page.locator('#artworkOrderStatus').innerText(),/You can design now/);
   assert.equal(await page.locator('#price3').innerText(),standardPrice);
   assert.equal(await page.locator('input[name="Artwork Reference"]').isEnabled(),false);
+  await page.evaluate(()=>{window.open=()=>null;});
+  await page.locator('#openArtworkDesigner').click();
+  assert.match(await page.locator('#artworkOrderStatus').innerText(),/Allow this artwork window to open/,'a blocked new tab must show an explanation');
   await page.locator('[data-step="3"] [data-next="4"]').click();
   await page.locator('.audio[data-audio="have"]').click();await page.locator('[data-step="4"] [data-next="5"]').click();
   await page.locator('input[name="Customer Name"]').fill('Ada Example');await page.locator('input[name="Email"]').fill('ada@example.org');
