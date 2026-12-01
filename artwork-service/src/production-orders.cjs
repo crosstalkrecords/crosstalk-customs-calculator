@@ -184,6 +184,20 @@ function installProductionOrders(app,store,config,{fetchImpl=fetch,interval=1000
   const rows=store.db.prepare("SELECT id,created,updated,state,airtable_id,reference IS NOT NULL AS has_artwork,review_stage FROM production_submissions ORDER BY created,id").all();
   res.json({paused:paused(),items:rows.map(r=>({submissionId:r.id,createdAt:r.created,updatedAt:r.updated,state:r.state,airtableRecordId:r.airtable_id||null,hasArtwork:!!r.has_artwork,reviewStage:r.review_stage||null}))});
  });
+  app.get('/internal/production-watch',(req,res)=>{
+   // A separate scheduled monitor uses the existing Make binding credential.
+   // Keep this response free of customer details, artwork tokens and folder URLs.
+   if(!trusted(req))return res.status(401).json({error:'Unauthorised'});
+   const now=Date.now();
+   const rows=store.db.prepare("SELECT id,state,updated,review_stage FROM production_submissions WHERE state!='complete' ORDER BY created,id").all();
+   const thresholds={queued:5*60*1000,dispatching:2*60*1000,processing:10*60*1000};
+   const attention=rows.filter(row=>row.state==='unknown'||row.state==='manual_review'||
+    (Object.hasOwn(thresholds,row.state)&&now-row.updated>=thresholds[row.state]));
+   const identity=attention.map(row=>[row.id,row.state,row.review_stage||null]);
+   res.json({checkedAt:now,paused:paused(),fingerprint:hash(JSON.stringify(identity)),
+    attention:attention.map(row=>({submissionId:row.id,state:row.state,
+     ageMs:Math.max(0,now-row.updated),reviewStage:row.review_stage||null}))});
+  });
  return {async close(){closed=true;clearInterval(timer);if(inFlight)await inFlight;}};
 }
 module.exports={installProductionOrders,available,validateFields};
