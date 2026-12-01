@@ -36,7 +36,10 @@
   if(wrapper){wrapper.style.height=pixels;wrapper.style.overflow='visible';}
   if(event.data.scroll===true){
    const top=window.scrollY+frame.getBoundingClientRect().top-155;
-   window.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+   // A smooth scroll can still be moving when someone immediately clicks Back
+   // or Continue again. Align each step at once so the next click cannot
+   // interrupt an earlier animation and leave the heading off-screen.
+   window.scrollTo({top:Math.max(0,top),behavior:'instant'});
   }
  });
  if(document.readyState==='loading')addEventListener('DOMContentLoaded',bind,{once:true});
