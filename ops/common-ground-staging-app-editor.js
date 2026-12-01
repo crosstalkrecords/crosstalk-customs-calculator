@@ -14,6 +14,13 @@
   if(!frame||frame===bound)return;
   bound=frame;
   frame.addEventListener('load',request);
+  // The old candidate can remain cached inside an iframe after GitHub Pages
+  // publishes the new file. Give this staging iframe a stable fresh URL.
+  const url=new URL(frame.src);
+  if(url.origin===origin&&url.pathname.endsWith('/calculator-production.html')&&url.searchParams.get('embed')!=='20261201-v2'){
+   url.searchParams.set('embed','20261201-v2');
+   frame.src=url.toString();
+  }
   request();
  }
  window.addEventListener('message',event=>{
