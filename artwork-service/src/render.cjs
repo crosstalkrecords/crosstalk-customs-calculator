@@ -2,7 +2,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {chromium}=require('playwright');
 const {SURFACES}=require('./project.cjs');
-const {decode,pixelLayer,mask,fontName,nativeText,writePsdBuffer}=require('./psd.cjs');
+const {decode,pixelLayer,mask,rgb,fontName,nativeText,writePsdBuffer}=require('./psd.cjs');
 const ROOT=path.resolve(__dirname,'..');
 async function rendererHTML(version='approved-spacing-v2'){
  const sources={'approved-d5b75f9-v1':['approved-editor-v1.html','1b2e6ef95dcad12640dba4380b3e117adba09234'],'approved-spacing-v2':['approved-editor.html','b6de9bfc716b3a8a3e92e71bd591915109cc887c']};
@@ -59,7 +59,7 @@ async function renderProject(project,assetDir,out){
     if(l.type==='image'){layer=await pixelLayer(e.unmasked,l.name||'Photo');layer.mask=await mask(e.mask);}
     else if(l.type==='text'&&fontName(l)&&!l.flipX&&!l.flipY){
      layer=await pixelLayer(e.fillRaster,l.name||l.text);layer.text=nativeText(l,e.metrics,size);
-     if(l.textStrokeEnabled)layer.effects={stroke:[{enabled:true,present:true,showInDialog:true,size:{units:'Pixels',value:Math.max(1,Math.round(l.textStrokeWidth/100*size))},position:'center',fillType:'color',blendMode:'normal',opacity:1,color:{r:parseInt(l.textStrokeColor.slice(1,3),16),g:parseInt(l.textStrokeColor.slice(3,5),16),b:parseInt(l.textStrokeColor.slice(5,7),16)}}]};
+     if(l.textStrokeEnabled)layer.effects={stroke:[{enabled:true,present:true,showInDialog:true,size:{units:'Pixels',value:Math.max(1,Math.round(l.textStrokeWidth/100*size))},position:'center',fillType:'color',blendMode:'normal',opacity:1,color:rgb(l.textStrokeColor||'#202020')}]};
      children.push({...await pixelLayer(e.raster,'Preview backup — '+l.id),hidden:true});
     }else{
      layer=await pixelLayer(e.raster,l.name||l.text||l.shape||l.id);
